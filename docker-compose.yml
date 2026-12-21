@@ -4,114 +4,114 @@ name: trash-bin-gis
 # Copy .env.example to .env and change them for anything beyond a local demo.
 
 services:
-  postgis:
-    image: postgis/postgis:16-3.4
-    environment:
-      POSTGRES_DB: bins
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres-demo-pw}
-      # passwords for the per-tier roles created by db/init/20-roles.sh
-      GS_RO_PASSWORD: ${GS_RO_PASSWORD:-gs-ro-demo-pw}
-      GS_CONTRIB_PASSWORD: ${GS_CONTRIB_PASSWORD:-gs-contrib-demo-pw}
-      GS_EDITOR_PASSWORD: ${GS_EDITOR_PASSWORD:-gs-editor-demo-pw}
-      WEBAPP_DB_PASSWORD: ${WEBAPP_DB_PASSWORD:-webapp-demo-pw}
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./db/init:/docker-entrypoint-initdb.d:ro
-    ports:
-      - "127.0.0.1:5432:5432"
-    healthcheck:
-      # -h 127.0.0.1 forces TCP, which only works once the init scripts have finished
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d bins"]
-      interval: 5s
-      timeout: 3s
-      retries: 30
+    postgis:
+        image: postgis/postgis:16-3.4
+        environment:
+            POSTGRES_DB: bins
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres-demo-pw}
+            # passwords for the per-tier roles created by db/init/20-roles.sh
+            GS_RO_PASSWORD: ${GS_RO_PASSWORD:-gs-ro-demo-pw}
+            GS_CONTRIB_PASSWORD: ${GS_CONTRIB_PASSWORD:-gs-contrib-demo-pw}
+            GS_EDITOR_PASSWORD: ${GS_EDITOR_PASSWORD:-gs-editor-demo-pw}
+            WEBAPP_DB_PASSWORD: ${WEBAPP_DB_PASSWORD:-webapp-demo-pw}
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+            - ./db/init:/docker-entrypoint-initdb.d:ro
+        ports:
+            - '127.0.0.1:${POSTGIS_PORT:-5433}:5432'
+        healthcheck:
+            # -h 127.0.0.1 forces TCP, which only works once the init scripts have finished
+            test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d bins']
+            interval: 5s
+            timeout: 3s
+            retries: 30
 
-  geoserver:
-    image: ${GEOSERVER_IMAGE:-docker.osgeo.org/geoserver:2.26.1}
-    environment:
-      GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER:-admin}
-      GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD:-geoserver-demo-pw}
-      SKIP_DEMO_DATA: "true"
-      CORS_ENABLED: "false"
-      EXTRA_JAVA_OPTS: "-Xms256m -Xmx1g"
-    ports:
-      - "8080:8080"
-    depends_on:
-      postgis:
-        condition: service_healthy
+    geoserver:
+        image: ${GEOSERVER_IMAGE:-docker.osgeo.org/geoserver:2.26.1}
+        environment:
+            GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER:-admin}
+            GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD:-geoserver-demo-pw}
+            SKIP_DEMO_DATA: 'true'
+            CORS_ENABLED: 'false'
+            EXTRA_JAVA_OPTS: '-Xms256m -Xmx1g'
+        ports:
+            - '8080:8080'
+        depends_on:
+            postgis:
+                condition: service_healthy
 
-  # One-shot job: configures GeoServer through its REST API (config as code, safe to re-run)
-  geoserver-init:
-    image: curlimages/curl:8.10.1
-    entrypoint: ["/bin/sh", "/init.sh"]
-    environment:
-      GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER:-admin}
-      GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD:-geoserver-demo-pw}
-      GEOSERVER_BFF_PASSWORD: ${GEOSERVER_BFF_PASSWORD:-bff-demo-pw}
-      GS_RO_PASSWORD: ${GS_RO_PASSWORD:-gs-ro-demo-pw}
-      GS_CONTRIB_PASSWORD: ${GS_CONTRIB_PASSWORD:-gs-contrib-demo-pw}
-      GS_EDITOR_PASSWORD: ${GS_EDITOR_PASSWORD:-gs-editor-demo-pw}
-    volumes:
-      - ./geoserver/init.sh:/init.sh:ro
-    depends_on:
-      geoserver:
-        condition: service_started
-      postgis:
-        condition: service_healthy
-    restart: "no"
+    # One-shot job: configures GeoServer through its REST API (config as code, safe to re-run)
+    geoserver-init:
+        image: curlimages/curl:8.10.1
+        entrypoint: ['/bin/sh', '/init.sh']
+        environment:
+            GEOSERVER_ADMIN_USER: ${GEOSERVER_ADMIN_USER:-admin}
+            GEOSERVER_ADMIN_PASSWORD: ${GEOSERVER_ADMIN_PASSWORD:-geoserver-demo-pw}
+            GEOSERVER_BFF_PASSWORD: ${GEOSERVER_BFF_PASSWORD:-bff-demo-pw}
+            GS_RO_PASSWORD: ${GS_RO_PASSWORD:-gs-ro-demo-pw}
+            GS_CONTRIB_PASSWORD: ${GS_CONTRIB_PASSWORD:-gs-contrib-demo-pw}
+            GS_EDITOR_PASSWORD: ${GS_EDITOR_PASSWORD:-gs-editor-demo-pw}
+        volumes:
+            - ./geoserver/init.sh:/init.sh:ro
+        depends_on:
+            geoserver:
+                condition: service_started
+            postgis:
+                condition: service_healthy
+        restart: 'no'
 
-  minio:
-    image: ${MINIO_IMAGE:-minio/minio:latest}
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio-demo-pw}
-      # browsers upload straight to MinIO with presigned URLs, so it must allow your app origin
-      MINIO_API_CORS_ALLOW_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-    volumes:
-      - miniodata:/data
-    ports:
-      - "9000:9000"
-      - "9001:9001"
+    minio:
+        image: ${MINIO_IMAGE:-minio/minio:latest}
+        command: server /data --console-address ":9001"
+        environment:
+            MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio-demo-pw}
+            # browsers upload straight to MinIO with presigned URLs, so it must allow your app origin
+            MINIO_API_CORS_ALLOW_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+        volumes:
+            - miniodata:/data
+        ports:
+            - '9000:9000'
+            - '9001:9001'
 
-  minio-init:
-    image: ${MINIO_MC_IMAGE:-minio/mc:latest}
-    depends_on:
-      - minio
-    entrypoint: >
-      /bin/sh -c "
-      until mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minio-demo-pw}; do echo waiting for minio; sleep 2; done;
-      mc mb --ignore-existing local/bins-media;
-      mc anonymous set none local/bins-media;
-      echo bucket ready;
-      "
-    restart: "no"
+    minio-init:
+        image: ${MINIO_MC_IMAGE:-minio/mc:latest}
+        depends_on:
+            - minio
+        entrypoint: >
+            /bin/sh -c "
+            until mc alias set local http://minio:9000 ${MINIO_ROOT_USER:-minioadmin} ${MINIO_ROOT_PASSWORD:-minio-demo-pw}; do echo waiting for minio; sleep 2; done;
+            mc mb --ignore-existing local/bins-media;
+            mc anonymous set none local/bins-media;
+            echo bucket ready;
+            "
+        restart: 'no'
 
-  web:
-    build: ./web
-    environment:
-      DATABASE_URL: postgres://webapp:${WEBAPP_DB_PASSWORD:-webapp-demo-pw}@postgis:5432/bins
-      GEOSERVER_URL: http://geoserver:8080/geoserver
-      GEOSERVER_USER: bff
-      GEOSERVER_PASSWORD: ${GEOSERVER_BFF_PASSWORD:-bff-demo-pw}
-      MINIO_INTERNAL_URL: http://minio:9000
-      MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:9000}
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio-demo-pw}
-      MINIO_BUCKET: bins-media
-      SESSION_SECRET: ${SESSION_SECRET:-change-me-demo-secret-at-least-32-characters}
-      COOKIE_SECURE: "false"
-    ports:
-      - "3000:3000"
-    depends_on:
-      postgis:
-        condition: service_healthy
-      geoserver-init:
-        condition: service_completed_successfully
-      minio-init:
-        condition: service_completed_successfully
+    web:
+        build: ./web
+        environment:
+            DATABASE_URL: postgres://webapp:${WEBAPP_DB_PASSWORD:-webapp-demo-pw}@postgis:5432/bins
+            GEOSERVER_URL: http://geoserver:8080/geoserver
+            GEOSERVER_USER: bff
+            GEOSERVER_PASSWORD: ${GEOSERVER_BFF_PASSWORD:-bff-demo-pw}
+            MINIO_INTERNAL_URL: http://minio:9000
+            MINIO_PUBLIC_URL: ${MINIO_PUBLIC_URL:-http://localhost:9000}
+            MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+            MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minio-demo-pw}
+            MINIO_BUCKET: bins-media
+            SESSION_SECRET: ${SESSION_SECRET:-change-me-demo-secret-at-least-32-characters}
+            COOKIE_SECURE: 'false'
+        ports:
+            - '3000:3000'
+        depends_on:
+            postgis:
+                condition: service_healthy
+            geoserver-init:
+                condition: service_completed_successfully
+            minio-init:
+                condition: service_completed_successfully
 
 volumes:
-  pgdata:
-  miniodata:
+    pgdata:
+    miniodata:

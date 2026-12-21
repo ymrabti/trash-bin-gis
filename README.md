@@ -19,6 +19,16 @@ GeoServer ──► PostGIS            Browser ──(presigned PUT/GET)──�
 docker compose up --build
 ```
 
+If your network intercepts TLS and npm reports `SELF_SIGNED_CERT_IN_CHAIN`, provide its trusted CA certificate to the image build as a BuildKit secret. In PowerShell:
+
+```powershell
+$env:NPM_CA_CERT_FILE = 'C:\path\to\trusted-ca.cer'
+$env:POSTGIS_PORT = '5433' # optional; default is 5432
+docker compose -f docker-compose.yml -f docker-compose.ca.yml up -d --build
+```
+
+The certificate must be PEM encoded. The CA is used only during `npm install`; TLS verification stays enabled, and the certificate is not copied into the image. Without the overlay, the default build remains unchanged.
+
 Then open **http://localhost:3000** (first start takes a few minutes: image pulls and the Next.js build).
 
 | Service | URL | Login |
@@ -26,7 +36,7 @@ Then open **http://localhost:3000** (first start takes a few minutes: image pull
 | App | http://localhost:3000 | `viewer / viewer123`, `contributor / contrib123`, `editor / editor123` |
 | GeoServer admin | http://localhost:8080/geoserver | `admin / geoserver-demo-pw` |
 | MinIO console | http://localhost:9001 | `minioadmin / minio-demo-pw` |
-| PostGIS | localhost:5432 (db `bins`) | `postgres / postgres-demo-pw` |
+| PostGIS | localhost:5432 by default (db `bins`) | `postgres / postgres-demo-pw` |
 
 All passwords are demo defaults. Copy `.env.example` to `.env` to change them. If you do not run on localhost, set `APP_ORIGIN` and `MINIO_PUBLIC_URL`.
 

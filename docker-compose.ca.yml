@@ -1,0 +1,9 @@
+services:
+    web:
+        build:
+            secrets:
+                - npm_ca
+
+secrets:
+    npm_ca:
+        file: ${NPM_CA_CERT_FILE:?Set NPM_CA_CERT_FILE to the PEM CA certificate path}
