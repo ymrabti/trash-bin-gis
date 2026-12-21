@@ -87,7 +87,7 @@ Design points worth knowing:
 - **Optimistic concurrency.** `bin.version` is bumped by a database trigger. Updates filter on `id` *and* the version the user saw; GeoServer reports 0 rows updated if someone else changed it first, and the API answers 409.
 - **Bookkeeping fields** (`version`, `created_at`, `updated_at`) are set by a trigger and cannot be forged.
 - **Attachments**: metadata is a second GeoServer layer without geometry (`attachment`); the files live in MinIO. The browser uploads straight to MinIO with a presigned URL. Before saving the record, the server checks the object exists and enforces the size limit (a presigned PUT cannot limit size by itself).
-- **A bin and its attachments are inserted in one WFS-T transaction.** The client generates the bin id so attachments can reference it.
+- **A bin and its attachments are inserted in one WFS-T transaction.** The client generates the bin id so attachments can reference it. The app sends each id as `gml:id` with `idgen="UseExisting"`; otherwise GeoServer ignores the exposed primary key and generates its own `fid-...`. GeoServer may process the two layers in hash order, so the `attachment.bin_id` foreign key is `DEFERRABLE INITIALLY DEFERRED` and checked at commit.
 - **Axis order**: WFS 1.1.0 transactions use `srsName="EPSG:4326"` (GeoServer reads this as lon, lat); reads use WFS 1.0.0 (always lon, lat). If points land in the wrong place, this is the first thing to check.
 
 ## Things to try next (the experiment)
@@ -112,6 +112,6 @@ Design points worth knowing:
 | `geoserver-init` exits with an authentication error | The GeoServer image did not apply `GEOSERVER_ADMIN_USER` / `GEOSERVER_ADMIN_PASSWORD`. Check the image docs for your tag, or use the image defaults in `.env`. |
 | `geoserver-init` prints a non-2xx code for the data store or layers | Read the printed response. Usually a wrong DB password or the database not ready; run `docker compose run --rm geoserver-init` again. |
 | `bff account reads the layer: HTTP 401/403` | The security REST calls differ in your GeoServer version. Fix the rule in the admin UI under Security > Data, or set `GEOSERVER_USER`/`GEOSERVER_PASSWORD` for `web` to the admin account to unblock yourself. |
-| Adding a bin fails with a GeoServer error | Inspect `docker compose logs web geoserver`. Compare the XML in `web/src/lib/geoserver.ts` with GeoServer's response; a text primary key must be accepted from the `id` attribute because the store has "Expose primary keys" on. |
+| Adding a bin fails with a GeoServer error | Inspect `docker compose logs web geoserver`. Compare the XML in `web/src/lib/geoserver.ts` with GeoServer's response. Inserts must send the primary key as `gml:id` with `idgen="UseExisting"`; GeoServer otherwise stores a generated fid instead of the `id` value, and attachment foreign keys fail. |
 | Photos upload but do not show | `MINIO_PUBLIC_URL` must be the address your browser uses to reach MinIO; presigned URLs are bound to that host. |
 | Image tag not found | Override `GEOSERVER_IMAGE`, `MINIO_IMAGE` or `MINIO_MC_IMAGE` in `.env`. |

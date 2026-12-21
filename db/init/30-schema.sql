@@ -19,7 +19,9 @@ CREATE INDEX bin_geom_gix ON bin USING gist (geom);
 
 CREATE TABLE attachment (
   id          text PRIMARY KEY,
-  bin_id      text NOT NULL REFERENCES bin(id) ON DELETE CASCADE,
+  -- Deferred: GeoServer inserts bin and attachment in one WFS-T transaction, in
+  -- hash order, so the bin row may be written after the attachment row.
+  bin_id      text NOT NULL REFERENCES bin(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
   kind        text NOT NULL CHECK (kind IN ('photo','video')),
   storage_key text NOT NULL,                    -- object key in MinIO; the file itself never touches GeoServer
   mime        text NOT NULL,

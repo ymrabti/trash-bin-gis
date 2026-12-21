@@ -31,7 +31,12 @@ export function insertOp(type: string, entries: Entry[]) {
     .filter(([, v]) => v !== null && v !== undefined)
     .map(([k, v]) => `<app:${k}>${isPoint(v) ? gmlPoint(v) : esc(v)}</app:${k}>`)
     .join("");
-  return `<wfs:Insert><app:${type}>${body}</app:${type}></wfs:Insert>`;
+  // Without idgen="UseExisting" and gml:id, GeoServer ignores the primary key value and
+  // generates a fid, breaking foreign keys that point at the client-generated id.
+  const id = entries.find(([k]) => k === "id")?.[1];
+  const fid = id === null || id === undefined ? "" : ` idgen="UseExisting"`;
+  const gmlId = id === null || id === undefined ? "" : ` gml:id="${esc(id)}"`;
+  return `<wfs:Insert${fid}><app:${type}${gmlId}>${body}</app:${type}></wfs:Insert>`;
 }
 
 const filter = (where: Where[]) => {
